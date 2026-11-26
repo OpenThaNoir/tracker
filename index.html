@@ -160,6 +160,18 @@ async function delQuest(id){
   if(db){try{await db.collection("quests").doc(id).delete()}catch(e){}}else lsSaveQ();
 }
 const cap=t=>String(t).replace(/(^|[\s(\[])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase());
+function canonArtist(a){
+  a=a.trim();const l=a.toLowerCase();
+  if(a!==l&&a!==cap(l))return a;
+  const pools=[...Object.values(items),...Object.values(wants),...Object.values(quests)];
+  for(const v of pools){const n=v.artist;if(n&&n.toLowerCase()===l)return n}
+  return cap(a);
+}
+function parseBy(raw){
+  const m=raw.match(/^(.*\S)\s+by\s+(.+)$/i);
+  if(!m||/^track\b/i.test(m[2]))return {song:raw,artist:""};
+  return {song:m[1].trim(),artist:canonArtist(m[2])};
+}
 const isMe=o=>/^(me|i|myself|mine|my)$/i.test(String(o||"").trim());
 function lsLoadW(){try{wants=JSON.parse(localStorage.getItem("wants")||"{}")}catch(e){wants={}}}
 function lsSaveW(){try{localStorage.setItem("wants",JSON.stringify(wants))}catch(e){}}
@@ -192,7 +204,7 @@ function renderExtra(){
     const b=document.createElement("b");b.textContent=i.song;t.appendChild(b);
     const held=items[i.id];
     const s=document.createElement("span");s.className="note";
-    s.textContent=[held&&!isMe(held.owner)?"#1 held by "+held.owner:"",i.note||""].filter(Boolean).join(" · ");
+    s.textContent=[i.artist||"",held&&!isMe(held.owner)?"#1 held by "+held.owner:"",i.note||""].filter(Boolean).join(" · ");
     if(s.textContent)t.appendChild(s);
     const got=document.createElement("button");got.className="ghost";got.textContent="Got it";got.title="Move to My #1s";
     got.onclick=async()=>{await save(i.id,{song:i.song,artist:(held&&held.artist)||"Jake Bugg",owner:"Me"});await delWant(i.id)};
@@ -307,7 +319,7 @@ async function parseSay(text,area,msgEl){
       const res=await sampler.json(
         "Extract song titles from the text below. Return ONLY JSON: "+shape+". "+
         "If a song matches one of the known titles (ignoring case/typos/truncation), use the known title exactly; otherwise use the title as typed. "+
-        "Song titles can contain 'and' or commas, so only split where it is clearly a list.\nKnown titles: "+JSON.stringify(known)+"\nText: "+JSON.stringify(text),
+        "Keep any 'by Artist' suffix as part of the song string. Song titles can contain 'and' or commas, so only split where it is clearly a list.\nKnown titles: "+JSON.stringify(known)+"\nText: "+JSON.stringify(text),
         {modelTier:"quick"});
       if(Array.isArray(res)&&res.length)return res;
     }catch(e){if(e&&e.code==="rate_limited")msgEl.textContent="Rate limited, using basic parsing."}
@@ -343,16 +355,16 @@ document.querySelectorAll(".saybox").forEach(box=>{
       const owner=area==="mine"?"Me":isMe(g.owner)?"Me":exact(String(g.owner||"").trim(),text);
       if(area==="who"&&!owner)continue;
       for(const raw of g.songs){
-        const song=cap(String(raw).trim());if(!song)continue;
-        const id=key(song);
+        const pb=parseBy(String(raw).trim());const song=cap(pb.song);if(!song)continue;
+        const artistIn=pb.artist;const id=key(artistIn?song+" "+artistIn:song);
         if(seen.has(id)){continue}seen.add(id);
         if(area==="want"?(wants[id]||(items[id]&&isMe(items[id].owner))):items[id]){skipped.push(area==="want"?song:song+(items[id]?" (held by "+items[id].owner+")":""));continue}
         if(area==="want"){
           const prev=wants[id]||null;batch.push({id,prev,w:true});
-          await saveWant(id,{song,note:prev?prev.note||"":""});
+          await saveWant(id,{song,artist:artistIn||(prev?prev.artist:"")||"",note:prev?prev.note||"":""});
         }else{
           const prev=items[id]||null;batch.push({id,prev});
-          await save(id,{song,owner,artist:prev?prev.artist:"Jake Bugg"});
+          await save(id,{song,owner,artist:artistIn||(prev?prev.artist:"Jake Bugg")});
           if(owner==="Me"&&wants[id]){batch.push({id,prev:wants[id],w:true});await delWant(id)}
           names.add(owner);
         }
@@ -411,6 +423,6 @@ lsLoad();lsLoadW();lsLoadQ();fixCase();render();$("status").textContent="Saved i
   }catch(e){}
 })();
 </script>
-<div class="sub" style="text-align:center;margin-top:8px">version 14 · commas separate songs</div>
+<div class="sub" style="text-align:center;margin-top:8px">version 15 · "song by artist" supported</div>
 </body>
 </html>

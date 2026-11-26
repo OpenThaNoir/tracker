@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>#1 Tracker</title>
+<meta name="theme-color" content="#c2410c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="#1 Tracker">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{--bg:#f6f5f2;--card:#fff;--ink:#1d1d1b;--mute:#6b6b66;--line:#e3e1db;--acc:#c2410c;--accbg:#fff1e8}
 @media(prefers-color-scheme:dark){:root{--bg:#161614;--card:#211f1d;--ink:#f1efe9;--mute:#9d9a92;--line:#34312d;--acc:#fb923c;--accbg:#34241a}}
@@ -85,6 +92,8 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px}
     <div class="row" style="margin-top:8px">
       <button id="bulkGo">Add lines</button>
       <button class="ghost" id="copy">Copy all as text</button>
+      <button class="ghost" id="bkCopy">Copy backup</button>
+      <button class="ghost" id="bkRestore">Restore backup</button>
     </div>
   </details>
 </div>
@@ -361,6 +370,18 @@ $("area").onchange=showArea;
 try{const a=sessionStorage.getItem("area");if(a)$("area").value=a}catch(e){}
 showArea();
 (async()=>{try{sampler=await claude.use("sample")}catch(e){}})();
+
+$("bkCopy").onclick=async()=>{
+  const j=JSON.stringify({items,wants,quests});
+  try{await navigator.clipboard.writeText(j);$("bkCopy").textContent="Copied!"}catch(e){$("bulk").value=j;$("bkCopy").textContent="Backup placed above"}
+  setTimeout(()=>$("bkCopy").textContent="Copy backup",1800)};
+$("bkRestore").onclick=async()=>{
+  let d;try{d=JSON.parse($("bulk").value)}catch(e){$("bkRestore").textContent="Paste backup above first";setTimeout(()=>$("bkRestore").textContent="Restore backup",2000);return}
+  for(const [id,v] of Object.entries(d.items||{}))await save(id,v);
+  for(const [id,v] of Object.entries(d.wants||{}))await saveWant(id,v);
+  for(const [id,v] of Object.entries(d.quests||{}))await saveQuest(id,v);
+  $("bulk").value="";$("bkRestore").textContent="Restored!";setTimeout(()=>$("bkRestore").textContent="Restore backup",2000)};
+try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}
 
 lsLoad();lsLoadW();lsLoadQ();render();$("status").textContent="Saved in this browser only (shared storage unavailable)";
 (async()=>{

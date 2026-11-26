@@ -285,7 +285,7 @@ $("copy").onclick=async()=>{
 
 let sampler=null;
 const batches={who:null,mine:null,want:null,quest:null};
-const splitList=l=>l.split(/\s*,\s*(?:and\s+)?|\s+and\s+|\s*&\s*/).map(s=>s.replace(/^["'“”]|["'“”]$/g,"").trim()).filter(Boolean);
+const splitList=l=>l.split(/\s*,\s*|\s*\n\s*/).map(s=>s.replace(/^["'“”]|["'“”]$/g,"").trim()).filter(Boolean);
 function localParse(text,area){
   if(area!=="who"){
     const t=text.replace(/^\s*(?:i\s+(?:have|own|got|want|wanna|need)|i'd like)\s+/i,"").replace(/[.!]\s*$/,"");
@@ -411,6 +411,6 @@ lsLoad();lsLoadW();lsLoadQ();fixCase();render();$("status").textContent="Saved i
   }catch(e){}
 })();
 </script>
-<div class="sub" style="text-align:center;margin-top:8px">version 13 · song titles auto-capitalized</div>
+<div class="sub" style="text-align:center;margin-top:8px">version 14 · commas separate songs</div>
 </body>
 </html>

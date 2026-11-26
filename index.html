@@ -288,7 +288,7 @@ function localParse(text,area){
     const songs=splitList(t);return songs.length?[{songs}]:[];
   }
   const out=[];
-  text.split(/(?<=[.!?\n;])\s+|\n/).forEach(sent=>{
+  text.split(/[\n;]+|(?<=[.!?])\s+(?=[^.!?\n]{1,40}?\s(?:has|have|owns?|got|holds?|had)\s)/).forEach(sent=>{
     const m=sent.match(/^\s*(.+?)\s+(?:has|have|owns?|got|holds?|had)\s+(.+?)\s*[.!]?\s*$/i);
     if(!m)return;const songs=splitList(m[2]);
     if(songs.length)out.push({owner:isMe(m[1])?"Me":m[1].trim(),songs});

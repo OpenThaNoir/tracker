@@ -265,15 +265,18 @@ function editOwner(i){
 
 $("add").onsubmit=e=>{e.preventDefault();
   const song=$("song").value.trim(),owner=$("owner").value.trim(),artist=$("artist").value.trim();
-  if(!song||!owner)return;save(key(song),{song,owner,artist});$("song").value="";$("song").focus()};
+  if(!song||!owner)return;
+  if(items[key(song)]){$("song").setCustomValidity("Already logged");$("song").reportValidity();return}
+  save(key(song),{song,owner,artist});$("song").value="";$("song").focus()};
+$("song").oninput=()=>$("song").setCustomValidity("");
 $("q").oninput=render;
 $("bulkGo").onclick=async()=>{
   const lines=$("bulk").value.split("\n").map(l=>l.trim()).filter(Boolean);
   for(const l of lines){const m=l.match(/^(.*?)\s+[-–—]\s+([^-–—]+)$/)||l.match(/^(.*?)\s*[,\t]\s*(.+)$/);
     if(!m)continue;const song=m[1].trim(),owner=m[2].trim();
-    const ex=items[key(song)];await save(key(song),{song,owner,artist:ex?ex.artist:"Jake Bugg"})}
+    if(items[key(song)])continue;await save(key(song),{song,owner,artist:"Jake Bugg"})}
   $("bulk").value="";};
-$("seed").onclick=async()=>{for(const s of MINE)await save(key(s),{song:s,owner:"Me",artist:"Jake Bugg"})};
+$("seed").onclick=async()=>{for(const s of MINE){if(items[key(s)])continue;await save(key(s),{song:s,owner:"Me",artist:"Jake Bugg"})}};
 $("copy").onclick=async()=>{
   const txt=Object.values(items).sort((a,b)=>a.song.localeCompare(b.song)).map(i=>i.song+" - "+i.owner).join("\n");
   try{await navigator.clipboard.writeText(txt);$("copy").textContent="Copied!"}catch(e){$("bulk").value=txt;$("copy").textContent="Text placed above"}
@@ -323,14 +326,16 @@ document.querySelectorAll(".saybox").forEach(box=>{
     go.disabled=true;msg.textContent="Reading…";
     if(area==="quest"){
       const names=text.split(/[,\n;]+/).map(x=>x.trim()).filter(Boolean);const batch=[];
-      for(const a of names){const id=key(a),prev=quests[id]||null;batch.push({id,prev,q:true});
-        await saveQuest(id,prev?prev:{artist:a,tries:0,done:false})}
+      const dup=[];
+      for(const a of names){const id=key(a),prev=quests[id]||null;if(prev){dup.push(a);continue}batch.push({id,prev,q:true});
+        await saveQuest(id,{artist:a,tries:0,done:false})}
       go.disabled=false;
+      if(dup.length&&!batch.length){msg.textContent="Already there: "+dup.join(", ")+".";return}
       if(!names.length){msg.textContent="Type at least one artist.";return}
-      batches.quest=batch;undo.style.display="";msg.textContent="Added "+names.length+" artist"+(names.length>1?"s":"")+".";ta.value="";return;
+      batches.quest=batch;undo.style.display="";msg.textContent="Added "+batch.length+" artist"+(batch.length>1?"s":"")+"."+(dup.length?" Already there: "+dup.join(", ")+".":"");ta.value="";return;
     }
     const parsed=await parseSay(text,area,msg);
-    const batch=[];let n=0;const names=new Set();
+    const batch=[];let n=0;const names=new Set();const skipped=[];const seen=new Set();
     for(const g of parsed){
       if(!Array.isArray(g.songs))continue;
       const exact=(o,t)=>{const i=t.toLowerCase().indexOf(o.toLowerCase());return i>=0?t.substr(i,o.length):o};
@@ -339,6 +344,8 @@ document.querySelectorAll(".saybox").forEach(box=>{
       for(const raw of g.songs){
         const song=String(raw).trim();if(!song)continue;
         const id=key(song);
+        if(seen.has(id)){continue}seen.add(id);
+        if(area==="want"?(wants[id]||(items[id]&&isMe(items[id].owner))):items[id]){skipped.push(song);continue}
         if(area==="want"){
           const prev=wants[id]||null;batch.push({id,prev,w:true});
           await saveWant(id,{song,note:prev?prev.note||"":""});
@@ -352,9 +359,10 @@ document.querySelectorAll(".saybox").forEach(box=>{
       }
     }
     go.disabled=false;
-    if(!n){msg.textContent=area==="who"?"Couldn't find any “X has …”. Try: Jimmy_C has Kingpin and Fire.":"Couldn't find any songs in that.";return}
+    const sk=skipped.length?" Skipped (already there): "+skipped.join(", ")+".":"";
+    if(!n){msg.textContent=sk?sk.trim():area==="who"?"Couldn't find any “X has …”. Try: Jimmy_C has Kingpin and Fire.":"Couldn't find any songs in that.";return}
     batches[area]=batch;undo.style.display="";
-    msg.textContent="Logged "+n+" song"+(n>1?"s":"")+(area==="who"?" for "+[...names].join(", "):"")+".";
+    msg.textContent="Logged "+n+" song"+(n>1?"s":"")+(area==="who"?" for "+[...names].join(", "):"")+"."+sk;
     ta.value="";
   };
   undo.onclick=async()=>{

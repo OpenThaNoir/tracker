@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#1 Tracker</title>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--ink:#1d1d1b;--mute:#6b6b66;--line:#e3e1db;--acc:#c2410c;--accbg:#fff1e8}
+@media(prefers-color-scheme:dark){:root{--bg:#161614;--card:#211f1d;--ink:#f1efe9;--mute:#9d9a92;--line:#34312d;--acc:#fb923c;--accbg:#34241a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,sans-serif;padding:16px;max-width:820px;margin-inline:auto}
+h1{font-size:22px;margin:4px 0 2px}
+h2{font-size:16px;margin:2px 0 8px}
+.cnt{color:var(--mute);font-weight:400;font-size:13px}
+.note{color:var(--mute);font-size:12px}
+.sub{color:var(--mute);margin-bottom:14px;font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+input,select,textarea,button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+input,textarea{flex:1 1 140px}
+textarea{width:100%;min-height:90px}
+button{cursor:pointer;background:var(--acc);color:#fff;border:0;font-weight:600}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:400}
+button.x{background:transparent;color:var(--mute);padding:4px 8px;font-size:18px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chip{background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:4px 10px;font-size:13px;cursor:pointer;color:var(--ink);font-weight:400}
+.chip.on{background:var(--accbg);border-color:var(--acc);color:var(--acc);font-weight:600}
+.item{display:flex;align-items:center;gap:8px;padding:9px 2px;border-bottom:1px solid var(--line)}
+.item:last-child{border:0}
+.t{flex:1;min-width:0}
+.t b{display:block;overflow-wrap:anywhere}
+.t span{color:var(--mute);font-size:12px}
+.own{font-size:13px;color:var(--acc);background:var(--accbg);padding:2px 8px;border-radius:99px;cursor:pointer;white-space:nowrap}
+.msg{color:var(--mute);font-size:13px;padding:8px 0}
+details summary{cursor:pointer;color:var(--mute);font-size:13px}
+</style>
+</head>
+<body>
+<h1>#1 Tracker</h1>
+<div class="sub" id="status">Loading…</div>
+
+<select id="area" style="width:100%;margin-bottom:12px;font-weight:600">
+  <option value="who">Who has what (other people's #1s)</option>
+  <option value="mine">My #1s</option>
+  <option value="want">Wishlist — #1s I want</option>
+  <option value="quest">Questing — artists I'm questing</option>
+</select>
+
+<section id="p-who">
+<div class="card">
+  <div class="saybox" data-area="who">
+    <textarea placeholder="Just type it: Jimmy_C has Kingpin, Fire and Downtown. nyto has João's Theme."></textarea>
+    <div class="row" style="margin-top:8px;align-items:center">
+      <button class="go">Log it</button>
+      <button class="ghost undo" style="display:none">Undo</button>
+      <span class="sub smsg" style="margin:0"></span>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <details>
+  <summary>Add one manually</summary>
+  <form id="add" class="row" style="margin-top:8px">
+    <input id="song" placeholder="Song title" required>
+    <input id="owner" placeholder="Who has the #1" list="owners" required>
+    <input id="artist" placeholder="Artist" value="Jake Bugg">
+    <datalist id="owners"></datalist>
+    <button type="submit">Add</button>
+  </form>
+  </details>
+</div>
+
+<div class="card">
+  <div class="chips" id="chips"></div>
+  <input id="q" placeholder="Search songs…" style="width:100%;margin-bottom:6px">
+  <div id="list"></div>
+</div>
+
+<div class="card">
+  <details>
+    <summary>Bulk add / export</summary>
+    <p class="sub">One per line as <code>Song - Owner</code>. Existing songs get their owner updated.</p>
+    <textarea id="bulk" placeholder="Kingpin - nyto&#10;Fire - Jimmy_C"></textarea>
+    <div class="row" style="margin-top:8px">
+      <button id="bulkGo">Add lines</button>
+      <button class="ghost" id="copy">Copy all as text</button>
+    </div>
+  </details>
+</div>
+</section>
+
+<section id="p-mine" hidden>
+<div class="card">
+  <h2>My #1s <span class="cnt" id="mineCnt"></span></h2>
+  <div class="saybox" data-area="mine">
+    <textarea placeholder="Just type the songs: Kingpin, Fire and Downtown"></textarea>
+    <div class="row" style="margin:8px 0;align-items:center">
+      <button class="go">Log it</button>
+      <button class="ghost undo" style="display:none">Undo</button>
+      <button class="ghost" id="seed">Load my 28 songs</button>
+      <span class="sub smsg" style="margin:0"></span>
+    </div>
+  </div>
+  <div id="mineList"></div>
+</div>
+</section>
+
+<section id="p-want" hidden>
+<div class="card">
+  <h2>Wishlist — #1s I want <span class="cnt" id="wantCnt"></span></h2>
+  <div class="saybox" data-area="want">
+    <textarea placeholder="Just type the songs: Kingpin, Fire and João's Theme"></textarea>
+    <div class="row" style="margin:8px 0;align-items:center">
+      <button class="go">Log it</button>
+      <button class="ghost undo" style="display:none">Undo</button>
+      <span class="sub smsg" style="margin:0"></span>
+    </div>
+  </div>
+  <div id="wantList"></div>
+</div>
+</section>
+
+<section id="p-quest" hidden>
+<div class="card">
+  <h2>Questing <span class="cnt" id="questCnt"></span></h2>
+  <div class="saybox" data-area="quest">
+    <textarea placeholder="Artists you're questing, separated by commas or new lines: Jake Bugg, Kings of Leon"></textarea>
+    <div class="row" style="margin:8px 0;align-items:center">
+      <button class="go">Add</button>
+      <button class="ghost undo" style="display:none">Undo</button>
+      <span class="sub smsg" style="margin:0"></span>
+    </div>
+  </div>
+  <div id="questList"></div>
+</div>
+</section>
+
+<script>
+const MINE=["About Last Night","Ain't No Rhyme","All That","All Your Reasons - Track By Track","Beach Rock","Beyond the Horizon","Bigger Lover","Bitter Salt","Copa do Mundo","Country Song","Downtown","Feel What's Good","Fire","Gimme The Love","Hold On You","Kingpin","Kitchen Table","Lonely Hours","Mr. Minister","Scene","Simple As This - Commentary","Simple Pleasures - Track By Track","Something Wrong - Remastered 2022","Still Got Time","Storm Passes Away","The Love We're Hoping For","There's A Beast - Track By Track","Waiting"];
+const $=id=>document.getElementById(id);
+let items={}, wants={}, quests={}, db=null, filter="All", mode="local";
+function lsLoadQ(){try{quests=JSON.parse(localStorage.getItem("quests")||"{}")}catch(e){quests={}}}
+function lsSaveQ(){try{localStorage.setItem("quests",JSON.stringify(quests))}catch(e){}}
+async function saveQuest(id,data){
+  quests[id]=data;render();
+  if(db){try{await db.collection("quests").doc(id).set(data)}catch(e){$("status").textContent="Save failed: "+e.message}}else lsSaveQ();
+}
+async function delQuest(id){
+  delete quests[id];render();
+  if(db){try{await db.collection("quests").doc(id).delete()}catch(e){}}else lsSaveQ();
+}
+const isMe=o=>/^(me|i|myself|mine|my)$/i.test(String(o||"").trim());
+function lsLoadW(){try{wants=JSON.parse(localStorage.getItem("wants")||"{}")}catch(e){wants={}}}
+function lsSaveW(){try{localStorage.setItem("wants",JSON.stringify(wants))}catch(e){}}
+async function saveWant(id,data){
+  wants[id]=data;render();
+  if(db){try{await db.collection("wants").doc(id).set(data)}catch(e){$("status").textContent="Save failed: "+e.message}}else lsSaveW();
+}
+async function delWant(id){
+  delete wants[id];render();
+  if(db){try{await db.collection("wants").doc(id).delete()}catch(e){}}else lsSaveW();
+}
+function renderExtra(){
+  const mine=Object.entries(items).filter(([id,v])=>isMe(v.owner)).map(([id,v])=>({id,...v})).sort((a,b)=>a.song.localeCompare(b.song));
+  $("mineCnt").textContent="· "+mine.length;
+  const ml=$("mineList");ml.innerHTML="";
+  if(!mine.length){const d=document.createElement("div");d.className="msg";d.textContent="None yet. Type your songs above, or tap “Load my 28 songs”.";ml.appendChild(d)}
+  mine.forEach(i=>{
+    const r=document.createElement("div");r.className="item";
+    const t=document.createElement("div");t.className="t";
+    const b=document.createElement("b");b.textContent=i.song;const s=document.createElement("span");s.textContent=i.artist||"";t.append(b,s);
+    const x=document.createElement("button");x.className="x";x.textContent="×";x.title="Remove";x.onclick=()=>del(i.id);
+    r.append(t,x);ml.appendChild(r)});
+  const w=Object.entries(wants).map(([id,v])=>({id,...v})).sort((a,b)=>a.song.localeCompare(b.song));
+  $("wantCnt").textContent="· "+w.length;
+  const wl=$("wantList");wl.innerHTML="";
+  if(!w.length){const d=document.createElement("div");d.className="msg";d.textContent="Nothing on the wishlist yet. Type the songs you want above.";wl.appendChild(d)}
+  w.forEach(i=>{
+    const r=document.createElement("div");r.className="item";
+    const t=document.createElement("div");t.className="t";
+    const b=document.createElement("b");b.textContent=i.song;t.appendChild(b);
+    const held=items[i.id];
+    const s=document.createElement("span");s.className="note";
+    s.textContent=[held&&!isMe(held.owner)?"#1 held by "+held.owner:"",i.note||""].filter(Boolean).join(" · ");
+    if(s.textContent)t.appendChild(s);
+    const got=document.createElement("button");got.className="ghost";got.textContent="Got it";got.title="Move to My #1s";
+    got.onclick=async()=>{await save(i.id,{song:i.song,artist:(held&&held.artist)||"Jake Bugg",owner:"Me"});await delWant(i.id)};
+    const x=document.createElement("button");x.className="x";x.textContent="×";x.title="Remove";x.onclick=()=>delWant(i.id);
+    r.append(t,got,x);wl.appendChild(r)});
+  const qs=Object.entries(quests).map(([id,v])=>({id,...v})).sort((a,b)=>(a.done?1:0)-(b.done?1:0)||a.artist.localeCompare(b.artist));
+  $("questCnt").textContent="· "+qs.filter(q=>!q.done).length+" active";
+  const ql=$("questList");ql.innerHTML="";
+  if(!qs.length){const d=document.createElement("div");d.className="msg";d.textContent="No artists yet. Add the ones you're questing above.";ql.appendChild(d)}
+  qs.forEach(q=>{
+    const r=document.createElement("div");r.className="item";if(q.done)r.style.opacity=".55";
+    const t=document.createElement("div");t.className="t";
+    const b=document.createElement("b");b.textContent=q.artist;
+    const s=document.createElement("span");s.textContent=(q.tries||0)+" quest"+((q.tries||0)===1?"":"s")+(q.done?" · done":"");
+    t.append(b,s);
+    const plus=document.createElement("button");plus.className="ghost";plus.textContent="+1 quest";
+    plus.onclick=()=>saveQuest(q.id,{...q,tries:(q.tries||0)+1});
+    const dn=document.createElement("button");dn.className="ghost";dn.textContent=q.done?"Reopen":"Done";
+    dn.onclick=()=>saveQuest(q.id,{...q,done:!q.done});
+    const x=document.createElement("button");x.className="x";x.textContent="×";x.title="Remove";x.onclick=()=>delQuest(q.id);
+    r.append(t,...(q.done?[]:[plus]),dn,x);ql.appendChild(r)});
+}
+const key=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"x";
+
+function lsLoad(){try{items=JSON.parse(localStorage.getItem("firsts")||"{}")}catch(e){items={}}}
+function lsSave(){try{localStorage.setItem("firsts",JSON.stringify(items))}catch(e){}}
+
+async function save(id,data){
+  items[id]=data;render();
+  if(db){try{await db.collection("firsts").doc(id).set(data)}catch(e){$("status").textContent="Save failed: "+e.message}}else lsSave();
+}
+async function del(id){
+  delete items[id];render();
+  if(db){try{await db.collection("firsts").doc(id).delete()}catch(e){}}else lsSave();
+}
+
+function render(){
+  const all=Object.entries(items).filter(([id,v])=>!isMe(v.owner)).map(([id,v])=>({id,...v}));
+  const owners=[...new Set(all.map(i=>i.owner))].sort((a,b)=>a.localeCompare(b));
+  $("owners").innerHTML="";owners.forEach(o=>{const op=document.createElement("option");op.value=o;$("owners").appendChild(op)});
+  if(filter!=="All"&&!owners.includes(filter))filter="All";
+  const chips=$("chips");chips.innerHTML="";
+  [["All",all.length],...owners.map(o=>[o,all.filter(i=>i.owner===o).length])].forEach(([n,c])=>{
+    const b=document.createElement("button");b.className="chip"+(n===filter?" on":"");b.textContent=n+" · "+c;
+    b.onclick=()=>{filter=n;render()};chips.appendChild(b)});
+  const q=$("q").value.trim().toLowerCase();
+  const rows=all.filter(i=>(filter==="All"||i.owner===filter)&&(!q||i.song.toLowerCase().includes(q)||i.owner.toLowerCase().includes(q)))
+    .sort((a,b)=>a.song.localeCompare(b.song));
+  const list=$("list");list.innerHTML="";
+  if(!rows.length){const d=document.createElement("div");d.className="msg";d.textContent=all.length?"No matches.":"Nothing logged yet — type who has what above.";list.appendChild(d)}
+  rows.forEach(i=>{
+    const r=document.createElement("div");r.className="item";
+    const t=document.createElement("div");t.className="t";
+    const b=document.createElement("b");b.textContent=i.song;
+    const s=document.createElement("span");s.textContent=i.artist||"";
+    t.append(b,s);
+    const o=document.createElement("span");o.className="own";o.textContent=i.owner;o.title="Tap to change owner";
+    o.onclick=()=>editOwner(i);
+    const x=document.createElement("button");x.className="x";x.textContent="×";x.title="Remove";x.onclick=()=>del(i.id);
+    r.append(t,o,x);list.appendChild(r)});
+  renderExtra();
+}
+
+function editOwner(i){
+  const inp=document.createElement("input");inp.value=i.owner;inp.setAttribute("list","owners");
+  const el=[...document.querySelectorAll(".item")].find(e=>e.querySelector("b").textContent===i.song);
+  const own=el.querySelector(".own");own.replaceWith(inp);inp.focus();inp.select();
+  const done=()=>{const v=inp.value.trim();if(v&&v!==i.owner)save(i.id,{song:i.song,artist:i.artist,owner:v});else render()};
+  inp.onblur=done;inp.onkeydown=e=>{if(e.key==="Enter")inp.blur()};
+}
+
+$("add").onsubmit=e=>{e.preventDefault();
+  const song=$("song").value.trim(),owner=$("owner").value.trim(),artist=$("artist").value.trim();
+  if(!song||!owner)return;save(key(song),{song,owner,artist});$("song").value="";$("song").focus()};
+$("q").oninput=render;
+$("bulkGo").onclick=async()=>{
+  const lines=$("bulk").value.split("\n").map(l=>l.trim()).filter(Boolean);
+  for(const l of lines){const m=l.match(/^(.*?)\s+[-–—]\s+([^-–—]+)$/)||l.match(/^(.*?)\s*[,\t]\s*(.+)$/);
+    if(!m)continue;const song=m[1].trim(),owner=m[2].trim();
+    const ex=items[key(song)];await save(key(song),{song,owner,artist:ex?ex.artist:"Jake Bugg"})}
+  $("bulk").value="";};
+$("seed").onclick=async()=>{for(const s of MINE)await save(key(s),{song:s,owner:"Me",artist:"Jake Bugg"})};
+$("copy").onclick=async()=>{
+  const txt=Object.values(items).sort((a,b)=>a.song.localeCompare(b.song)).map(i=>i.song+" - "+i.owner).join("\n");
+  try{await navigator.clipboard.writeText(txt);$("copy").textContent="Copied!"}catch(e){$("bulk").value=txt;$("copy").textContent="Text placed above"}
+  setTimeout(()=>$("copy").textContent="Copy all as text",1800)};
+
+let sampler=null;
+const batches={who:null,mine:null,want:null,quest:null};
+const splitList=l=>l.split(/\s*,\s*(?:and\s+)?|\s+and\s+|\s*&\s*/).map(s=>s.replace(/^["'“”]|["'“”]$/g,"").trim()).filter(Boolean);
+function localParse(text,area){
+  if(area!=="who"){
+    const t=text.replace(/^\s*(?:i\s+(?:have|own|got|want|wanna|need)|i'd like)\s+/i,"").replace(/[.!]\s*$/,"");
+    const songs=splitList(t);return songs.length?[{songs}]:[];
+  }
+  const out=[];
+  text.split(/(?<=[.!?\n;])\s+|\n/).forEach(sent=>{
+    const m=sent.match(/^\s*(.+?)\s+(?:has|have|owns?|got|holds?|had)\s+(.+?)\s*[.!]?\s*$/i);
+    if(!m)return;const songs=splitList(m[2]);
+    if(songs.length)out.push({owner:isMe(m[1])?"Me":m[1].trim(),songs});
+  });
+  return out;
+}
+async function parseSay(text,area,msgEl){
+  if(sampler){
+    try{
+      const known=[...new Set(Object.values(items).map(i=>i.song).concat(MINE))];
+      const shape=area==="who"?"[{\"owner\":string,\"songs\":[string]}] (one entry per person; keep owner names exactly as typed)":"[{\"songs\":[string]}] (a single entry)";
+      const res=await sampler.json(
+        "Extract song titles from the text below. Return ONLY JSON: "+shape+". "+
+        "If a song matches one of the known titles (ignoring case/typos/truncation), use the known title exactly; otherwise use the title as typed. "+
+        "Song titles can contain 'and' or commas, so only split where it is clearly a list.\nKnown titles: "+JSON.stringify(known)+"\nText: "+JSON.stringify(text),
+        {modelTier:"quick"});
+      if(Array.isArray(res)&&res.length)return res;
+    }catch(e){if(e&&e.code==="rate_limited")msgEl.textContent="Rate limited, using basic parsing."}
+  }
+  return localParse(text,area);
+}
+async function applyBatch(batch){
+  for(const b of [...batch].reverse()){
+    if(b.q){if(b.prev)await saveQuest(b.id,b.prev);else await delQuest(b.id)}
+    else if(b.w){if(b.prev)await saveWant(b.id,b.prev);else await delWant(b.id)}
+    else{if(b.prev)await save(b.id,b.prev);else await del(b.id)}}
+}
+document.querySelectorAll(".saybox").forEach(box=>{
+  const area=box.dataset.area,ta=box.querySelector("textarea"),go=box.querySelector(".go"),undo=box.querySelector(".undo"),msg=box.querySelector(".smsg");
+  go.onclick=async()=>{
+    const text=ta.value.trim();if(!text)return;
+    go.disabled=true;msg.textContent="Reading…";
+    if(area==="quest"){
+      const names=text.split(/[,\n;]+/).map(x=>x.trim()).filter(Boolean);const batch=[];
+      for(const a of names){const id=key(a),prev=quests[id]||null;batch.push({id,prev,q:true});
+        await saveQuest(id,prev?prev:{artist:a,tries:0,done:false})}
+      go.disabled=false;
+      if(!names.length){msg.textContent="Type at least one artist.";return}
+      batches.quest=batch;undo.style.display="";msg.textContent="Added "+names.length+" artist"+(names.length>1?"s":"")+".";ta.value="";return;
+    }
+    const parsed=await parseSay(text,area,msg);
+    const batch=[];let n=0;const names=new Set();
+    for(const g of parsed){
+      if(!Array.isArray(g.songs))continue;
+      const owner=area==="mine"?"Me":isMe(g.owner)?"Me":String(g.owner||"").trim();
+      if(area==="who"&&!owner)continue;
+      for(const raw of g.songs){
+        const song=String(raw).trim();if(!song)continue;
+        const id=key(song);
+        if(area==="want"){
+          const prev=wants[id]||null;batch.push({id,prev,w:true});
+          await saveWant(id,{song,note:prev?prev.note||"":""});
+        }else{
+          const prev=items[id]||null;batch.push({id,prev});
+          await save(id,{song,owner,artist:prev?prev.artist:"Jake Bugg"});
+          if(owner==="Me"&&wants[id]){batch.push({id,prev:wants[id],w:true});await delWant(id)}
+          names.add(owner);
+        }
+        n++;
+      }
+    }
+    go.disabled=false;
+    if(!n){msg.textContent=area==="who"?"Couldn't find any “X has …”. Try: Jimmy_C has Kingpin and Fire.":"Couldn't find any songs in that.";return}
+    batches[area]=batch;undo.style.display="";
+    msg.textContent="Logged "+n+" song"+(n>1?"s":"")+(area==="who"?" for "+[...names].join(", "):"")+".";
+    ta.value="";
+  };
+  undo.onclick=async()=>{
+    if(!batches[area])return;await applyBatch(batches[area]);
+    batches[area]=null;undo.style.display="none";msg.textContent="Undone.";
+  };
+});
+function showArea(){
+  const a=$("area").value;
+  ["who","mine","want","quest"].forEach(k=>{$("p-"+k).hidden=k!==a});
+  try{sessionStorage.setItem("area",a)}catch(e){}
+}
+$("area").onchange=showArea;
+try{const a=sessionStorage.getItem("area");if(a)$("area").value=a}catch(e){}
+showArea();
+(async()=>{try{sampler=await claude.use("sample")}catch(e){}})();
+
+lsLoad();lsLoadW();lsLoadQ();render();$("status").textContent="Saved in this browser only (shared storage unavailable)";
+(async()=>{
+  try{
+    const d=await claude.use("db");if(!d)return;db=d;mode="db";
+    let to=setTimeout(()=>{$("status").textContent="Storage is slow to respond…"},10000);
+    db.collection("firsts").onSnapshot(snap=>{clearTimeout(to);
+      const n={};snap.forEach(doc=>{n[doc.id]=doc.data()});items=n;render();
+      $("status").textContent=Object.keys(items).length+" #1s logged · saved to your account"},
+      err=>{clearTimeout(to);$("status").textContent="Couldn't load saved data: "+err.message});
+    db.collection("quests").onSnapshot(snap=>{const n={};snap.forEach(doc=>{n[doc.id]=doc.data()});quests=n;render()},()=>{});
+    db.collection("wants").onSnapshot(snap=>{const n={};snap.forEach(doc=>{n[doc.id]=doc.data()});wants=n;render()},()=>{});
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

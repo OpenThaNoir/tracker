@@ -159,6 +159,7 @@ async function delQuest(id){
   delete quests[id];render();
   if(db){try{await db.collection("quests").doc(id).delete()}catch(e){}}else lsSaveQ();
 }
+const cap=t=>String(t).replace(/(^|[\s(\[])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase());
 const isMe=o=>/^(me|i|myself|mine|my)$/i.test(String(o||"").trim());
 function lsLoadW(){try{wants=JSON.parse(localStorage.getItem("wants")||"{}")}catch(e){wants={}}}
 function lsSaveW(){try{localStorage.setItem("wants",JSON.stringify(wants))}catch(e){}}
@@ -264,7 +265,7 @@ function editOwner(i){
 }
 
 $("add").onsubmit=e=>{e.preventDefault();
-  const song=$("song").value.trim(),owner=$("owner").value.trim(),artist=$("artist").value.trim();
+  const song=cap($("song").value.trim()),owner=$("owner").value.trim(),artist=$("artist").value.trim();
   if(!song||!owner)return;
   if(items[key(song)]){$("song").setCustomValidity("Already existed (held by "+items[key(song)].owner+")");$("song").reportValidity();return}
   save(key(song),{song,owner,artist});$("song").value="";$("song").focus()};
@@ -273,7 +274,7 @@ $("q").oninput=render;
 $("bulkGo").onclick=async()=>{
   const lines=$("bulk").value.split("\n").map(l=>l.trim()).filter(Boolean);
   for(const l of lines){const m=l.match(/^(.*?)\s+[-–—]\s+([^-–—]+)$/)||l.match(/^(.*?)\s*[,\t]\s*(.+)$/);
-    if(!m)continue;const song=m[1].trim(),owner=m[2].trim();
+    if(!m)continue;const song=cap(m[1].trim()),owner=m[2].trim();
     if(items[key(song)])continue;await save(key(song),{song,owner,artist:"Jake Bugg"})}
   $("bulk").value="";};
 $("seed").onclick=async()=>{for(const s of MINE){if(items[key(s)])continue;await save(key(s),{song:s,owner:"Me",artist:"Jake Bugg"})}};
@@ -342,7 +343,7 @@ document.querySelectorAll(".saybox").forEach(box=>{
       const owner=area==="mine"?"Me":isMe(g.owner)?"Me":exact(String(g.owner||"").trim(),text);
       if(area==="who"&&!owner)continue;
       for(const raw of g.songs){
-        const song=String(raw).trim();if(!song)continue;
+        const song=cap(String(raw).trim());if(!song)continue;
         const id=key(song);
         if(seen.has(id)){continue}seen.add(id);
         if(area==="want"?(wants[id]||(items[id]&&isMe(items[id].owner))):items[id]){skipped.push(area==="want"?song:song+(items[id]?" (held by "+items[id].owner+")":""));continue}
@@ -392,13 +393,17 @@ $("bkRestore").onclick=async()=>{
   $("bulk").value="";$("bkRestore").textContent="Restored!";setTimeout(()=>$("bkRestore").textContent="Restore backup",2000)};
 try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}
 
-lsLoad();lsLoadW();lsLoadQ();render();$("status").textContent="Saved in this browser only (shared storage unavailable)";
+async function fixCase(){
+  for(const [id,v] of Object.entries(items)){const c=cap(v.song);if(c!==v.song)await save(id,{...v,song:c})}
+  for(const [id,v] of Object.entries(wants)){const c=cap(v.song);if(c!==v.song)await saveWant(id,{...v,song:c})}
+}
+lsLoad();lsLoadW();lsLoadQ();fixCase();render();$("status").textContent="Saved in this browser only (shared storage unavailable)";
 (async()=>{
   try{
     const d=await claude.use("db");if(!d)return;db=d;mode="db";
     let to=setTimeout(()=>{$("status").textContent="Storage is slow to respond…"},10000);
     db.collection("firsts").onSnapshot(snap=>{clearTimeout(to);
-      const n={};snap.forEach(doc=>{n[doc.id]=doc.data()});items=n;render();
+      const n={};snap.forEach(doc=>{n[doc.id]=doc.data()});items=n;render();fixCase();
       $("status").textContent=Object.keys(items).length+" #1s logged · saved to your account"},
       err=>{clearTimeout(to);$("status").textContent="Couldn't load saved data: "+err.message});
     db.collection("quests").onSnapshot(snap=>{const n={};snap.forEach(doc=>{n[doc.id]=doc.data()});quests=n;render()},()=>{});
@@ -406,6 +411,6 @@ lsLoad();lsLoadW();lsLoadQ();render();$("status").textContent="Saved in this bro
   }catch(e){}
 })();
 </script>
-<div class="sub" style="text-align:center;margin-top:8px">version 12 · usernames case-sensitive</div>
+<div class="sub" style="text-align:center;margin-top:8px">version 13 · song titles auto-capitalized</div>
 </body>
 </html>

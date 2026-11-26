@@ -333,7 +333,8 @@ document.querySelectorAll(".saybox").forEach(box=>{
     const batch=[];let n=0;const names=new Set();
     for(const g of parsed){
       if(!Array.isArray(g.songs))continue;
-      const owner=area==="mine"?"Me":isMe(g.owner)?"Me":String(g.owner||"").trim();
+      const exact=(o,t)=>{const i=t.toLowerCase().indexOf(o.toLowerCase());return i>=0?t.substr(i,o.length):o};
+      const owner=area==="mine"?"Me":isMe(g.owner)?"Me":exact(String(g.owner||"").trim(),text);
       if(area==="who"&&!owner)continue;
       for(const raw of g.songs){
         const song=String(raw).trim();if(!song)continue;

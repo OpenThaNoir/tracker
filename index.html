@@ -266,7 +266,7 @@ function editOwner(i){
 $("add").onsubmit=e=>{e.preventDefault();
   const song=$("song").value.trim(),owner=$("owner").value.trim(),artist=$("artist").value.trim();
   if(!song||!owner)return;
-  if(items[key(song)]){$("song").setCustomValidity("Already logged");$("song").reportValidity();return}
+  if(items[key(song)]){$("song").setCustomValidity("Already existed (held by "+items[key(song)].owner+")");$("song").reportValidity();return}
   save(key(song),{song,owner,artist});$("song").value="";$("song").focus()};
 $("song").oninput=()=>$("song").setCustomValidity("");
 $("q").oninput=render;
@@ -330,9 +330,9 @@ document.querySelectorAll(".saybox").forEach(box=>{
       for(const a of names){const id=key(a),prev=quests[id]||null;if(prev){dup.push(a);continue}batch.push({id,prev,q:true});
         await saveQuest(id,{artist:a,tries:0,done:false})}
       go.disabled=false;
-      if(dup.length&&!batch.length){msg.textContent="Already there: "+dup.join(", ")+".";return}
+      if(dup.length&&!batch.length){msg.textContent="Already existed: "+dup.join(", ")+".";return}
       if(!names.length){msg.textContent="Type at least one artist.";return}
-      batches.quest=batch;undo.style.display="";msg.textContent="Added "+batch.length+" artist"+(batch.length>1?"s":"")+"."+(dup.length?" Already there: "+dup.join(", ")+".":"");ta.value="";return;
+      batches.quest=batch;undo.style.display="";msg.textContent="Added "+batch.length+" artist"+(batch.length>1?"s":"")+"."+(dup.length?" Already existed: "+dup.join(", ")+".":"");ta.value="";return;
     }
     const parsed=await parseSay(text,area,msg);
     const batch=[];let n=0;const names=new Set();const skipped=[];const seen=new Set();
@@ -345,7 +345,7 @@ document.querySelectorAll(".saybox").forEach(box=>{
         const song=String(raw).trim();if(!song)continue;
         const id=key(song);
         if(seen.has(id)){continue}seen.add(id);
-        if(area==="want"?(wants[id]||(items[id]&&isMe(items[id].owner))):items[id]){skipped.push(song);continue}
+        if(area==="want"?(wants[id]||(items[id]&&isMe(items[id].owner))):items[id]){skipped.push(area==="want"?song:song+(items[id]?" (held by "+items[id].owner+")":""));continue}
         if(area==="want"){
           const prev=wants[id]||null;batch.push({id,prev,w:true});
           await saveWant(id,{song,note:prev?prev.note||"":""});
@@ -359,7 +359,7 @@ document.querySelectorAll(".saybox").forEach(box=>{
       }
     }
     go.disabled=false;
-    const sk=skipped.length?" Skipped (already there): "+skipped.join(", ")+".":"";
+    const sk=skipped.length?" Already existed: "+skipped.join(", ")+".":"";
     if(!n){msg.textContent=sk?sk.trim():area==="who"?"Couldn't find any “X has …”. Try: Jimmy_C has Kingpin and Fire.":"Couldn't find any songs in that.";return}
     batches[area]=batch;undo.style.display="";
     msg.textContent="Logged "+n+" song"+(n>1?"s":"")+(area==="who"?" for "+[...names].join(", "):"")+"."+sk;
